@@ -11,7 +11,11 @@ from mi_fitness_sync.activity.utils import build_fds_suffix, coerce_int, find_fd
 from mi_fitness_sync.exceptions import MiFitnessError, XiaomiApiError
 from mi_fitness_sync.fds.gps_records import download_and_parse_gps_record
 from mi_fitness_sync.fds.recovery_rate import RecoveryRateData, download_and_parse_recovery_rate
-from mi_fitness_sync.fds.sport_records import SportSample, download_and_parse_sport_record
+from mi_fitness_sync.fds.sport_records import (
+    SportSample,
+    download_and_parse_sport_record,
+    has_decimetre_delta_distance,
+)
 from mi_fitness_sync.fds.sport_reports import SportReport, download_and_parse_sport_report
 
 if TYPE_CHECKING:
@@ -25,14 +29,11 @@ FDS_SPORT_REPORT_FILE_TYPE = 1
 FDS_GPS_FILE_TYPE = 2
 FDS_RECOVERY_RATE_FILE_TYPE = 3
 
-# Outdoor proto_types whose per-second `distance` is decimetres covered in that second.
-# Only 22 (outdoor runs and walks) is checked against real data; the others are assumed.
-_DECIMETRE_DELTA_DISTANCE_PROTO_TYPES = frozenset({1, 2, 4, 5, 15, 22})
 _DECIMETRES_PER_METRE = 10
 
 
 def _sample_distances_meters(samples: list[SportSample], proto_type: int) -> list[float | None]:
-    if proto_type not in _DECIMETRE_DELTA_DISTANCE_PROTO_TYPES:
+    if not has_decimetre_delta_distance(proto_type):
         return [None if sample.distance is None else float(sample.distance) for sample in samples]
     distances: list[float | None] = []
     total_decimetres = 0

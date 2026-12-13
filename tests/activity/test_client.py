@@ -535,7 +535,7 @@ def test_get_activity_detail_raises_when_no_data(
 # ---------------------------------------------------------------------------
 
 
-def _make_activity(start_time: int) -> Activity:
+def _make_activity(start_time: int, *, raw_report: dict[str, object] | None = None) -> Activity:
     return Activity(
         activity_id=f"sid:key:{start_time}",
         sid="sid",
@@ -552,7 +552,7 @@ def _make_activity(start_time: int) -> Activity:
         sync_state="server",
         next_key=None,
         raw_record={"sid": "sid", "key": "key", "time": start_time},
-        raw_report={},
+        raw_report=raw_report or {},
     )
 
 
@@ -817,27 +817,10 @@ def test_get_activity_detail_gps_fit_export_has_cumulative_distance(
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)
     start = 1717200000
-    activity = Activity(
-        activity_id=f"sid-1:key-1:{start}",
-        sid="sid-1",
-        key="key-1",
-        category="outdoor_run",
-        sport_type=1,
-        title="Morning Run",
-        start_time=start,
-        end_time=start + 3,
-        duration_seconds=3,
-        distance_meters=6,
-        calories=None,
-        steps=None,
-        sync_state="server",
-        next_key=None,
-        raw_record={"sid": "sid-1", "key": "key-1", "time": start, "zone_offset": 0},
-        raw_report={"time": start, "proto_type": 1, "timezone": 0},
-    )
+    activity = _make_activity(start, raw_report={"time": start, "proto_type": 1, "timezone": 0})
     suffixes = [
         build_fds_suffix(
-            sid="sid-1", timestamp=start, timezone_offset=0, sport_type=1, file_type=file_type
+            sid=activity.sid, timestamp=start, timezone_offset=0, sport_type=1, file_type=file_type
         )
         for file_type in (0, 2)
     ]
