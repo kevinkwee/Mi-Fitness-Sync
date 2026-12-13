@@ -834,7 +834,7 @@ The following areas are partially or incompletely recovered:
 
 - **Sport display name strings:** `FitnessSportType.Companion.getSportRes()` references obfuscated resource IDs (e.g., `t2k.f113702J1`) for display names. The actual localized strings are in Android resource XML files and cannot be directly correlated to specific English names from the decompiled Java alone.
 
-- **Per-second `distance` semantics:** `SportRecordBaseParser.setSportRecordItemValue()` is not decompiled, so how the binary `distance` field (field type 9) becomes `OneSportRecord.distance` is unresolved. Only empirical observation of records establishes its meaning: in outdoor running and outdoor walking records it holds the distance covered in that second, in decimetres, and the per-second values sum to the workout distance. Other proto_types are not established.
+- **Per-second `distance` semantics:** `SportRecordBaseParser.setSportRecordItemValue()` is not decompiled, so how the binary `distance` field (field type 9) becomes `OneSportRecord.distance` is unresolved. Only empirical observation of records establishes its meaning: in proto_type 22 (Outdoor Step Sports) records of outdoor running and walking it holds the distance covered in that second, in decimetres, and the per-second values sum to the workout distance. Other proto_types are not established.
 
 - **Swim record type mapping:** `SportRecordBaseParser.setSportRecordItemValue()` is not decompiled (JADX reports the method dump skipped), so how the binary `swimmingType` field (field type -1) becomes `OneSportRecord.type` is unresolved. The converter's handling of types 0, 1 and 2 is recovered, but the `swimmingType` values that produce them are not.
 

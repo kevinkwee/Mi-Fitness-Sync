@@ -25,9 +25,9 @@ FDS_SPORT_REPORT_FILE_TYPE = 1
 FDS_GPS_FILE_TYPE = 2
 FDS_RECOVERY_RATE_FILE_TYPE = 3
 
-# Outdoor-sport proto_types whose per-second `distance` is decimetres covered in that second.
-# Checked against real data for outdoor running and walking only; the others share their layout.
-_DECIMETRE_DELTA_DISTANCE_PROTO_TYPES = frozenset({1, 2, 4, 5, 15})
+# Outdoor proto_types whose per-second `distance` is decimetres covered in that second.
+# Only 22 (outdoor runs and walks) is checked against real data; the others are assumed.
+_DECIMETRE_DELTA_DISTANCE_PROTO_TYPES = frozenset({1, 2, 4, 5, 15, 22})
 _DECIMETRES_PER_METRE = 10
 
 

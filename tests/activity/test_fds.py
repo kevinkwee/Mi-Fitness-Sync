@@ -178,7 +178,7 @@ def _download_sport_samples(
 class TestSportSampleDistance:
     """FDS per-second distance deltas in decimetres become a cumulative distance in metres."""
 
-    @pytest.mark.parametrize("proto_type", [1, 2, 4, 5, 15])
+    @pytest.mark.parametrize("proto_type", [1, 2, 4, 5, 15, 22])
     def test_outdoor_sample_distance_cumulative_meters(
         self, monkeypatch: pytest.MonkeyPatch, proto_type: int
     ) -> None:
