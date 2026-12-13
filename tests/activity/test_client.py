@@ -7,7 +7,6 @@ import pytest
 
 from mi_fitness_sync.activity.client import (
     ACTIVITY_LIST_ENDPOINT,
-    LIST_ACTIVITIES_PAGE_SIZE,
     MiFitnessActivitiesClient,
 )
 from mi_fitness_sync.activity.models import Activity, ActivityPage, ActivitySample, FitnessDataPage
@@ -653,7 +652,7 @@ def test_list_activities_filter_respects_limit(
     assert len(result) == 2
 
 
-def test_list_activities_uses_list_page_size(
+def test_list_activities_page_size_within_server_limit(
     auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)
@@ -668,7 +667,7 @@ def test_list_activities_uses_list_page_size(
     result = client.list_activities(start_time=None, end_time=None, limit=100)
 
     assert result == []
-    assert requested_limits == [LIST_ACTIVITIES_PAGE_SIZE]
+    assert requested_limits == [SERVER_MAX_PAGE_SIZE]
 
 
 def test_iter_activities_page_size_within_server_limit(
