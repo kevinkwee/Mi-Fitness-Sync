@@ -192,6 +192,53 @@ class TestMergeFdsSamplesIntoTrackPoints:
     def test_empty_inputs(self) -> None:
         merge_fds_samples_into_track_points([], [])
 
+    def test_distance_copied_to_matching_points(self) -> None:
+        track_points = [_gps_point(1000), _gps_point(1001)]
+        samples = [_distance_sample(1000, 1.0), _distance_sample(1001, 3.0)]
+
+        merge_fds_samples_into_track_points(track_points, samples)
+
+        assert [point.distance_meters for point in track_points] == [1.0, 3.0]
+
+    def test_distance_not_overwritten(self) -> None:
+        track_points = [_gps_point(1000, distance_meters=7.0)]
+        samples = [_distance_sample(1000, 1.0)]
+
+        merge_fds_samples_into_track_points(track_points, samples)
+
+        assert track_points[0].distance_meters == 7.0
+
+
+def _gps_point(timestamp: int, *, distance_meters: float | None = None) -> TrackPoint:
+    return TrackPoint(
+        timestamp=timestamp,
+        latitude=31.2,
+        longitude=121.5,
+        altitude_meters=None,
+        speed_mps=None,
+        distance_meters=distance_meters,
+        heart_rate=None,
+        cadence=None,
+        raw_point={},
+    )
+
+
+def _distance_sample(timestamp: int, distance_meters: float) -> ActivitySample:
+    return ActivitySample(
+        timestamp=timestamp,
+        start_time=timestamp,
+        end_time=timestamp,
+        duration_seconds=1,
+        heart_rate=None,
+        cadence=None,
+        speed_mps=None,
+        distance_meters=distance_meters,
+        altitude_meters=None,
+        steps=None,
+        calories=None,
+        raw_sample={},
+    )
+
 
 def _make_activity() -> Activity:
     """Build the activity the table tests render."""

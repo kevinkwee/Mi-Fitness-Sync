@@ -1,15 +1,13 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
 from unittest.mock import MagicMock
+
+import pytest
 
 from mi_fitness_sync.activity.fds import ActivityFdsService
 from mi_fitness_sync.activity.models import Activity
 from mi_fitness_sync.activity.utils import build_fds_suffix
 from mi_fitness_sync.fds.sport_records import SportSample
-
-if TYPE_CHECKING:
-    import pytest
 
 
 def _make_activity(
@@ -156,3 +154,85 @@ class TestSportSamplesKeepSwimData:
             "extras": {"1": 1700000060, "16": 23, "17": 23},
         }
         assert list(samples[0].raw_sample["extras"]) == ["1", "16", "17"]
+
+
+def _download_sport_samples(
+    monkeypatch: pytest.MonkeyPatch, proto_type: int, parsed: list[SportSample]
+) -> dict[int, float | None]:
+    activity = _make_activity(proto_type=proto_type)
+    suffix = build_fds_suffix(
+        sid=activity.sid,
+        timestamp=1700000000,
+        timezone_offset=28,
+        sport_type=proto_type,
+        file_type=0,
+    )
+    monkeypatch.setattr(
+        "mi_fitness_sync.activity.fds.download_and_parse_sport_record",
+        lambda *args, **kwargs: parsed,
+    )
+    samples = _make_service().try_download_sport_samples(activity, {f"{suffix}_1700000000": {}})
+    return {sample.timestamp: sample.distance_meters for sample in samples}
+
+
+class TestSportSampleDistance:
+    """FDS per-second distance deltas in decimetres become a cumulative distance in metres."""
+
+    @pytest.mark.parametrize("proto_type", [1, 2, 4, 5, 15])
+    def test_outdoor_sample_distance_cumulative_meters(
+        self, monkeypatch: pytest.MonkeyPatch, proto_type: int
+    ) -> None:
+        parsed = [
+            SportSample(timestamp=1700000001, distance=10),
+            SportSample(timestamp=1700000002, distance=20),
+            SportSample(timestamp=1700000003, distance=0),
+            SportSample(timestamp=1700000004, distance=80),
+        ]
+
+        distances = _download_sport_samples(monkeypatch, proto_type, parsed)
+
+        assert distances == {
+            1700000001: 1.0,
+            1700000002: 3.0,
+            1700000003: 3.0,
+            1700000004: 11.0,
+        }
+
+    def test_outdoor_sample_distance_summed_in_time_order(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        parsed = [
+            SportSample(timestamp=1700000003, distance=30),
+            SportSample(timestamp=1700000001, distance=10),
+            SportSample(timestamp=1700000002, distance=20),
+        ]
+
+        distances = _download_sport_samples(monkeypatch, 1, parsed)
+
+        assert distances == {1700000001: 1.0, 1700000002: 3.0, 1700000003: 6.0}
+
+    def test_outdoor_sample_distance_missing_keeps_running_total(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        parsed = [
+            SportSample(timestamp=1700000001, distance=10),
+            SportSample(timestamp=1700000002, distance=None),
+            SportSample(timestamp=1700000003, distance=20),
+        ]
+
+        distances = _download_sport_samples(monkeypatch, 1, parsed)
+
+        assert distances == {1700000001: 1.0, 1700000002: None, 1700000003: 3.0}
+
+    @pytest.mark.parametrize("proto_type", [6, 9])
+    def test_unverified_sample_distance_kept_raw(
+        self, monkeypatch: pytest.MonkeyPatch, proto_type: int
+    ) -> None:
+        parsed = [
+            SportSample(timestamp=1700000060, distance=25),
+            SportSample(timestamp=1700000120, distance=25),
+        ]
+
+        distances = _download_sport_samples(monkeypatch, proto_type, parsed)
+
+        assert distances == {1700000060: 25.0, 1700000120: 25.0}

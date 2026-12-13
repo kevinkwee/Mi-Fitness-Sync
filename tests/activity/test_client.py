@@ -4,13 +4,19 @@ import json
 from typing import TYPE_CHECKING
 
 import pytest
+from fit_tool.fit_file import FitFile
+from fit_tool.profile.messages.record_message import RecordMessage
 
 from mi_fitness_sync.activity.client import (
     ACTIVITY_LIST_ENDPOINT,
     MiFitnessActivitiesClient,
 )
 from mi_fitness_sync.activity.models import Activity, ActivityPage, ActivitySample, FitnessDataPage
+from mi_fitness_sync.activity.utils import build_fds_suffix
 from mi_fitness_sync.exceptions import MiFitnessError
+from mi_fitness_sync.export.render import render_export
+from mi_fitness_sync.fds.gps_records import GpsSample
+from mi_fitness_sync.fds.sport_records import SportSample
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -804,3 +810,59 @@ def test_list_activities_includes_activity_with_none_start_time(
     result = client.list_activities(start_time=1000, end_time=3000, limit=20)
 
     assert len(result) == 2
+
+
+def test_get_activity_detail_gps_fit_export_has_cumulative_distance(
+    auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = MiFitnessActivitiesClient(auth_state)
+    start = 1717200000
+    activity = Activity(
+        activity_id=f"sid-1:key-1:{start}",
+        sid="sid-1",
+        key="key-1",
+        category="outdoor_run",
+        sport_type=1,
+        title="Morning Run",
+        start_time=start,
+        end_time=start + 3,
+        duration_seconds=3,
+        distance_meters=6,
+        calories=None,
+        steps=None,
+        sync_state="server",
+        next_key=None,
+        raw_record={"sid": "sid-1", "key": "key-1", "time": start, "zone_offset": 0},
+        raw_report={"time": start, "proto_type": 1, "timezone": 0},
+    )
+    suffixes = [
+        build_fds_suffix(
+            sid="sid-1", timestamp=start, timezone_offset=0, sport_type=1, file_type=file_type
+        )
+        for file_type in (0, 2)
+    ]
+    fds_downloads: dict[str, dict[str, object]] = {f"{suffix}_{start}": {} for suffix in suffixes}
+    monkeypatch.setattr(client, "_try_get_fds_download_map", lambda a: fds_downloads)
+    monkeypatch.setattr(client, "_get_activity_detail_item", lambda a: {})
+    monkeypatch.setattr(
+        "mi_fitness_sync.activity.fds.download_and_parse_sport_record",
+        lambda *args, **kwargs: [
+            SportSample(timestamp=start + offset, heart_rate=120, distance=distance)
+            for offset, distance in enumerate([0, 10, 20, 30])
+        ],
+    )
+    monkeypatch.setattr(
+        "mi_fitness_sync.activity.fds.download_and_parse_gps_record",
+        lambda *args, **kwargs: [
+            GpsSample(timestamp=start + offset, latitude=45.0 + offset / 100000, longitude=9.0)
+            for offset in range(4)
+        ],
+    )
+
+    detail = client.get_activity_detail(
+        activity, include_sport_report=False, include_recovery_rate=False
+    )
+    fit = FitFile.from_bytes(render_export(detail, "fit").payload)
+
+    records = [r.message for r in fit.records if isinstance(r.message, RecordMessage)]
+    assert [record.distance for record in records] == [0.0, 1.0, 3.0, 6.0]

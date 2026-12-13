@@ -674,7 +674,7 @@ Parsed output consists of `OneSportRecord` objects (`com.xiaomi.fit.fitness.pars
 | `endTime` | Seconds since activity start |
 | `hr` | Heart rate (BPM) |
 | `calories` | Cumulative calories |
-| `distance` | Cumulative distance |
+| `distance` | Distance; how the binary field maps to it is not recovered (see [Decompilation Gaps](#decompilation-gaps)) |
 | `speed` | Current speed |
 | `pace` | Current pace |
 | `steps` | Cumulative step count |
@@ -833,6 +833,8 @@ The following areas are partially or incompletely recovered:
 - **Extended sport_type → proto_type mapping:** The API returns both `sport_type` and `proto_type` independently. The server-side mapping from extended sport_type values (100+) to their corresponding proto_type is not present in the decompiled client code. Only empirical observation of API responses can establish the full mapping.
 
 - **Sport display name strings:** `FitnessSportType.Companion.getSportRes()` references obfuscated resource IDs (e.g., `t2k.f113702J1`) for display names. The actual localized strings are in Android resource XML files and cannot be directly correlated to specific English names from the decompiled Java alone.
+
+- **Per-second `distance` semantics:** `SportRecordBaseParser.setSportRecordItemValue()` is not decompiled, so how the binary `distance` field (field type 9) becomes `OneSportRecord.distance` is unresolved. Only empirical observation of records establishes its meaning: in outdoor running and outdoor walking records it holds the distance covered in that second, in decimetres, and the per-second values sum to the workout distance. Other proto_types are not established.
 
 - **Swim record type mapping:** `SportRecordBaseParser.setSportRecordItemValue()` is not decompiled (JADX reports the method dump skipped), so how the binary `swimmingType` field (field type -1) becomes `OneSportRecord.type` is unresolved. The converter's handling of types 0, 1 and 2 is recovered, but the `swimmingType` values that produce them are not.
 

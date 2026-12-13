@@ -25,6 +25,25 @@ FDS_SPORT_REPORT_FILE_TYPE = 1
 FDS_GPS_FILE_TYPE = 2
 FDS_RECOVERY_RATE_FILE_TYPE = 3
 
+# Outdoor-sport proto_types whose per-second `distance` is decimetres covered in that second.
+# Checked against real data for outdoor running and walking only; the others share their layout.
+_DECIMETRE_DELTA_DISTANCE_PROTO_TYPES = frozenset({1, 2, 4, 5, 15})
+_DECIMETRES_PER_METRE = 10
+
+
+def _sample_distances_meters(samples: list[SportSample], proto_type: int) -> list[float | None]:
+    if proto_type not in _DECIMETRE_DELTA_DISTANCE_PROTO_TYPES:
+        return [None if sample.distance is None else float(sample.distance) for sample in samples]
+    distances: list[float | None] = []
+    total_decimetres = 0
+    for sample in samples:
+        if sample.distance is None:
+            distances.append(None)
+            continue
+        total_decimetres += sample.distance
+        distances.append(total_decimetres / _DECIMETRES_PER_METRE)
+    return distances
+
 
 def _raw_sport_sample(sample: SportSample) -> dict[str, Any]:
     """Keep the FDS values that ActivitySample has no field for (e.g. per-length swim data)."""
@@ -130,6 +149,8 @@ class ActivityFdsService:
             )
             return []
 
+        sport_samples = sorted(sport_samples, key=lambda sample: sample.timestamp)
+        distances = _sample_distances_meters(sport_samples, context.proto_type)
         return [
             ActivitySample(
                 timestamp=sample.timestamp,
@@ -139,13 +160,13 @@ class ActivityFdsService:
                 heart_rate=sample.heart_rate,
                 cadence=sample.cadence,
                 speed_mps=None,
-                distance_meters=float(sample.distance) if sample.distance is not None else None,
+                distance_meters=distance,
                 altitude_meters=None,
                 steps=sample.steps,
                 calories=sample.calories,
                 raw_sample=_raw_sport_sample(sample),
             )
-            for sample in sport_samples
+            for sample, distance in zip(sport_samples, distances, strict=True)
         ]
 
     def try_download_sport_report(
