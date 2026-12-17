@@ -50,8 +50,9 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ACTIVITY_LIST_ENDPOINT = activity_transport.ACTIVITY_LIST_ENDPOINT
+# get_sport_records_by_time rejects 100-record pages with code -8; 20 is known to work.
 LIST_ACTIVITIES_PAGE_SIZE = 20
-ITER_ACTIVITIES_PAGE_SIZE = 100
+ITER_ACTIVITIES_PAGE_SIZE = 20
 DEFAULT_TIMEOUT_SECONDS = 30
 DETAIL_DATA_KEY = "huami_sport_record"
 ACTIVITY_ID_SEARCH_WINDOW_SECONDS = 86400
