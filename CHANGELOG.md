@@ -9,7 +9,7 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
-- `export-activity` and `export-activities` no longer fail with `exceeds the limit of get sport record by time (code=-8)`. They now request activities 20 at a time, which the Mi Fitness server accepts.
+- `activity-detail`, `export-activity`, `export-activities`, and `upload-to-strava` no longer fail with `exceeds the limit of get sport record by time (code=-8)`. Activities are now requested in pages of at most 50, the largest page the Mi Fitness server accepts.
 
 ## [0.1.0] - 2026-11-20
 

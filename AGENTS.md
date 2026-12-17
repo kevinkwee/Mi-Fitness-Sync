@@ -553,7 +553,7 @@ Update `README.md` when you add new features, endpoints, or significant changes.
 
 ### 3. Mi Fitness Cloud API
 
-`activity/transport.py` signs and encrypts every Mi Fitness data request with `ssecurity` and a fresh nonce through `activity/crypto.py` (SHA-256 signed nonce, RC4 stream cipher, SHA-1 request signature), and decrypts the response the same way. The region comes from an unsigned `user_region_by_ip` lookup, mapped in `activity/region_mapping.py`. Status codes listed in `http_retry.py` are retried with backoff. `activity/client.py` lists and normalizes activities, which are addressed by IDs in the `sid:key:time` format.
+`activity/transport.py` signs and encrypts every Mi Fitness data request with `ssecurity` and a fresh nonce through `activity/crypto.py` (SHA-256 signed nonce, RC4 stream cipher, SHA-1 request signature), and decrypts the response the same way. The region comes from an unsigned `user_region_by_ip` lookup, mapped in `activity/region_mapping.py`. Status codes listed in `http_retry.py` are retried with backoff. `activity/client.py` lists and normalizes activities, which are addressed by IDs in the `sid:key:time` format. The `get_sport_records_by_time` listing endpoint returns at most 50 records per page and rejects a larger `limit` with code `-8`.
 
 ### 4. FDS Files
 

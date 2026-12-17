@@ -17,8 +17,8 @@ if TYPE_CHECKING:
 
     from mi_fitness_sync.auth.state import AuthState
 
-# Largest page size known to be accepted by get_sport_records_by_time.
-SERVER_MAX_PAGE_SIZE = 20
+# The largest page that get_sport_records_by_time accepts. Larger pages fail with code -8.
+SERVER_MAX_PAGE_SIZE = 50
 
 
 def _record_and_return_none(recorded: list[str]) -> Callable[[Activity, object], None]:
@@ -652,7 +652,7 @@ def test_list_activities_filter_respects_limit(
     assert len(result) == 2
 
 
-def test_list_activities_page_size_within_server_limit(
+def test_list_activities_requests_server_max_page_size(
     auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)
@@ -670,7 +670,7 @@ def test_list_activities_page_size_within_server_limit(
     assert requested_limits == [SERVER_MAX_PAGE_SIZE]
 
 
-def test_iter_activities_page_size_within_server_limit(
+def test_iter_activities_requests_server_max_page_size(
     auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)
@@ -688,31 +688,42 @@ def test_iter_activities_page_size_within_server_limit(
     assert requested_limits == [SERVER_MAX_PAGE_SIZE]
 
 
-def test_iter_activities_reduces_last_page_to_remaining_limit(
-    auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
+@pytest.mark.parametrize(
+    ("limit", "expected_page_limits"),
+    [
+        (SERVER_MAX_PAGE_SIZE, [SERVER_MAX_PAGE_SIZE]),
+        (SERVER_MAX_PAGE_SIZE + 1, [SERVER_MAX_PAGE_SIZE, 1]),
+        (2 * SERVER_MAX_PAGE_SIZE + 20, [SERVER_MAX_PAGE_SIZE, SERVER_MAX_PAGE_SIZE, 20]),
+    ],
+)
+def test_iter_activities_pages_through_total_limit(
+    auth_state: AuthState,
+    monkeypatch: pytest.MonkeyPatch,
+    limit: int,
+    expected_page_limits: list[int],
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)
     requested_limits: list[int] = []
 
     def fake_fetch(**kwargs: object) -> ActivityPage:
-        limit = int(str(kwargs["limit"]))
+        page_limit = int(str(kwargs["limit"]))
         offset = int(str(kwargs.get("next_key") or 0))
-        requested_limits.append(limit)
+        requested_limits.append(page_limit)
         return ActivityPage(
-            activities=[_make_activity(offset + index + 1) for index in range(limit)],
+            activities=[_make_activity(offset + index + 1) for index in range(page_limit)],
             has_more=True,
-            next_key=str(offset + limit),
+            next_key=str(offset + page_limit),
         )
 
     monkeypatch.setattr(client, "_fetch_activity_page", fake_fetch)
 
-    result = list(client.iter_activities(start_time=None, end_time=None, limit=50))
+    result = list(client.iter_activities(start_time=None, end_time=None, limit=limit))
 
-    assert len(result) == 50
-    assert requested_limits == [SERVER_MAX_PAGE_SIZE, SERVER_MAX_PAGE_SIZE, 10]
+    assert len(result) == limit
+    assert requested_limits == expected_page_limits
 
 
-def test_get_activity_by_id_page_size_within_server_limit(
+def test_get_activity_by_id_requests_server_max_page_size(
     auth_state: AuthState, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     client = MiFitnessActivitiesClient(auth_state)

@@ -50,9 +50,8 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 ACTIVITY_LIST_ENDPOINT = activity_transport.ACTIVITY_LIST_ENDPOINT
-# get_sport_records_by_time rejects 100-record pages with code -8; 20 is known to work.
-LIST_ACTIVITIES_PAGE_SIZE = 20
-ITER_ACTIVITIES_PAGE_SIZE = 20
+# get_sport_records_by_time rejects larger pages with code -8.
+MAX_ACTIVITY_PAGE_SIZE = 50
 DEFAULT_TIMEOUT_SECONDS = 30
 DETAIL_DATA_KEY = "huami_sport_record"
 ACTIVITY_ID_SEARCH_WINDOW_SECONDS = 86400
@@ -104,12 +103,11 @@ class MiFitnessActivitiesClient:
         category: str | None = None,
     ) -> list[Activity]:
         return list(
-            self._iter_activities_with_page_size(
+            self.iter_activities(
                 start_time=start_time,
                 end_time=end_time,
                 limit=limit,
                 category=category,
-                page_size=LIST_ACTIVITIES_PAGE_SIZE,
             )
         )
 
@@ -121,38 +119,20 @@ class MiFitnessActivitiesClient:
         limit: int | None,
         category: str | None = None,
     ) -> Iterator[Activity]:
-        return self._iter_activities_with_page_size(
-            start_time=start_time,
-            end_time=end_time,
-            limit=limit,
-            category=category,
-            page_size=ITER_ACTIVITIES_PAGE_SIZE,
-        )
+        """Yield activities in the requested time window, at most ``limit`` when it is not None.
 
-    def _iter_activities_with_page_size(
-        self,
-        *,
-        start_time: int | None,
-        end_time: int | None,
-        limit: int | None,
-        category: str | None,
-        page_size: int,
-    ) -> Iterator[Activity]:
-        """Yield filtered activities while keeping total limits separate from HTTP page size.
-
-        The yielded counter tracks activities that survive local time filtering, so
-        the total limit applies to returned activities rather than raw API records.
+        The limit counts activities that pass local time filtering, not raw API records.
         """
         yielded = 0
         next_key: str | None = None
         while True:
             if limit is None:
-                page_limit = page_size
+                page_limit = MAX_ACTIVITY_PAGE_SIZE
             else:
                 remaining = limit - yielded
                 if remaining <= 0:
                     break
-                page_limit = min(page_size, remaining)
+                page_limit = min(MAX_ACTIVITY_PAGE_SIZE, remaining)
 
             page = self._fetch_activity_page(
                 start_time=start_time,
@@ -196,7 +176,7 @@ class MiFitnessActivitiesClient:
             page = self._fetch_activity_page(
                 start_time=start_time,
                 end_time=end_time,
-                limit=ITER_ACTIVITIES_PAGE_SIZE,
+                limit=MAX_ACTIVITY_PAGE_SIZE,
                 category=None,
                 next_key=next_key,
             )
