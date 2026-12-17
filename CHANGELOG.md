@@ -7,6 +7,8 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-17
+
 ### Fixed
 
 - `activity-detail`, `export-activity`, `export-activities`, and `upload-to-strava` no longer fail with `exceeds the limit of get sport record by time (code=-8)`. Activities are now requested in pages of at most 50, the largest page the Mi Fitness server accepts.
@@ -24,5 +26,6 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - `upload-to-strava`, which renders a FIT file, checks Strava for an activity within five minutes of the start time, and polls until Strava finishes processing it, giving up after about a minute.
 - A `py.typed` marker, so type checkers see the package's annotations.
 
-[Unreleased]: https://github.com/kevinkwee/Mi-Fitness-Sync/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/kevinkwee/Mi-Fitness-Sync/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/kevinkwee/Mi-Fitness-Sync/releases/tag/v0.1.1
 [0.1.0]: https://github.com/kevinkwee/Mi-Fitness-Sync/releases/tag/v0.1.0
