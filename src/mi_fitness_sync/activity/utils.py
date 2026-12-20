@@ -288,3 +288,5 @@ def merge_fds_samples_into_track_points(
             track_point.cadence = sample.cadence
         if track_point.altitude_meters is None and sample.altitude_meters is not None:
             track_point.altitude_meters = sample.altitude_meters
+        if track_point.distance_meters is None and sample.distance_meters is not None:
+            track_point.distance_meters = sample.distance_meters

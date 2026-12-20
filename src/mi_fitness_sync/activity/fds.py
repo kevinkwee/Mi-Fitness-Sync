@@ -11,7 +11,11 @@ from mi_fitness_sync.activity.utils import build_fds_suffix, coerce_int, find_fd
 from mi_fitness_sync.exceptions import MiFitnessError, XiaomiApiError
 from mi_fitness_sync.fds.gps_records import download_and_parse_gps_record
 from mi_fitness_sync.fds.recovery_rate import RecoveryRateData, download_and_parse_recovery_rate
-from mi_fitness_sync.fds.sport_records import SportSample, download_and_parse_sport_record
+from mi_fitness_sync.fds.sport_records import (
+    SportSample,
+    download_and_parse_sport_record,
+    has_decimetre_delta_distance,
+)
 from mi_fitness_sync.fds.sport_reports import SportReport, download_and_parse_sport_report
 
 if TYPE_CHECKING:
@@ -24,6 +28,22 @@ FDS_SPORT_RECORD_FILE_TYPE = 0
 FDS_SPORT_REPORT_FILE_TYPE = 1
 FDS_GPS_FILE_TYPE = 2
 FDS_RECOVERY_RATE_FILE_TYPE = 3
+
+_DECIMETRES_PER_METRE = 10
+
+
+def _sample_distances_meters(samples: list[SportSample], proto_type: int) -> list[float | None]:
+    if not has_decimetre_delta_distance(proto_type):
+        return [None if sample.distance is None else float(sample.distance) for sample in samples]
+    distances: list[float | None] = []
+    total_decimetres = 0
+    for sample in samples:
+        if sample.distance is None:
+            distances.append(None)
+            continue
+        total_decimetres += sample.distance
+        distances.append(total_decimetres / _DECIMETRES_PER_METRE)
+    return distances
 
 
 def _raw_sport_sample(sample: SportSample) -> dict[str, Any]:
@@ -130,6 +150,8 @@ class ActivityFdsService:
             )
             return []
 
+        sport_samples = sorted(sport_samples, key=lambda sample: sample.timestamp)
+        distances = _sample_distances_meters(sport_samples, context.proto_type)
         return [
             ActivitySample(
                 timestamp=sample.timestamp,
@@ -139,13 +161,13 @@ class ActivityFdsService:
                 heart_rate=sample.heart_rate,
                 cadence=sample.cadence,
                 speed_mps=None,
-                distance_meters=float(sample.distance) if sample.distance is not None else None,
+                distance_meters=distance,
                 altitude_meters=None,
                 steps=sample.steps,
                 calories=sample.calories,
                 raw_sample=_raw_sport_sample(sample),
             )
-            for sample in sport_samples
+            for sample, distance in zip(sport_samples, distances, strict=True)
         ]
 
     def try_download_sport_report(

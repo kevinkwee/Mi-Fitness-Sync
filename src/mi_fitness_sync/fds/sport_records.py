@@ -272,6 +272,7 @@ class SportRecordConfig:
     alt_four_dimen_types: list[FourDimenType] | None = None
     alt_four_dimen_min_version: int = 0
     pause_init_types: list[OneDimenType] | None = None
+    distance_is_decimetre_delta: bool = False
 
 
 def parse_with_config(header: FdsHeader, config: SportRecordConfig) -> list[SportSample]:
@@ -327,7 +328,9 @@ _FREE_TRAINING_CONFIG = SportRecordConfig(
     four_dimen_types=_FREE_TRAINING_FOURDIMEN_TYPES,
     four_dimen_min_version=3,
 )
+# Assumed from its layout; only _OUTDOOR_STEP_CONFIG is checked against real data.
 _OUTDOOR_SPORT_CONFIG = SportRecordConfig(
+    distance_is_decimetre_delta=True,
     it_summary_types=_IT_STATE_ONLY,
     four_dimen_types=[
         FourDimenType(TYPE_CALORIES, 1, 1, high_start_bit=4, high_bit_count=4),
@@ -507,7 +510,9 @@ _SKI_CONFIG = SportRecordConfig(
     ],
     pause_init_types=[OneDimenType(-2, 1, 1), OneDimenType(0, 4, 1)],
 )
+# Checked against real outdoor runs and walks: `distance` is decimetres covered per second.
 _OUTDOOR_STEP_CONFIG = SportRecordConfig(
+    distance_is_decimetre_delta=True,
     it_summary_types=[
         OneDimenType(TYPE_IT_STATE, 1, 1),
         OneDimenType(43, 4, 3),
@@ -635,6 +640,12 @@ def parse_sport_record(decrypted: bytes, sport_type: int) -> list[SportSample]:
         logger.info("No parser for sport_type=%d; skipping FDS parse", sport_type)
         return []
     return parse_with_config(header, config)
+
+
+def has_decimetre_delta_distance(sport_type: int) -> bool:
+    """Whether the sport type's per-second `distance` is decimetres covered in that second."""
+    config = SPORT_CONFIG.get(sport_type)
+    return config is not None and config.distance_is_decimetre_delta
 
 
 def download_and_parse_sport_record(

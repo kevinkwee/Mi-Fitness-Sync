@@ -7,6 +7,10 @@ adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- Outdoor runs, walks, hikes, mountaineering and trail runs now export a cumulative per-point distance in FIT, TCX and GPX, which apps need to build splits and best efforts. `activity-detail --json` now reports each sample's `distance_meters` for these workouts as the distance covered since the start in metres. Before, it held the raw per-second value in decimetres.
+
 ## [0.1.1] - 2026-12-17
 
 ### Fixed
