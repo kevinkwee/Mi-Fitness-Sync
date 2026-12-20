@@ -5,7 +5,7 @@ from unittest.mock import MagicMock
 import pytest
 
 from mi_fitness_sync.activity.fds import ActivityFdsService
-from mi_fitness_sync.activity.models import Activity
+from mi_fitness_sync.activity.models import Activity, ActivitySample
 from mi_fitness_sync.activity.utils import build_fds_suffix
 from mi_fitness_sync.fds.sport_records import SportSample
 
@@ -128,25 +128,13 @@ class TestSportSamplesKeepSwimData:
     def test_sport_samples_keep_pace_and_per_length_values(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        activity = _make_activity(proto_type=9)
-        suffix = build_fds_suffix(
-            sid=activity.sid,
-            timestamp=1700000000,
-            timezone_offset=28,
-            sport_type=9,
-            file_type=0,
-        )
         parsed = [
             SportSample(
                 timestamp=1700000060, distance=25, pace=240, extras={17: 23, 1: 1700000060, 16: 23}
             )
         ]
-        monkeypatch.setattr(
-            "mi_fitness_sync.activity.fds.download_and_parse_sport_record",
-            lambda *args, **kwargs: parsed,
-        )
 
-        samples = _make_service().try_download_sport_samples(activity, {f"{suffix}_1700000000": {}})
+        samples = _download_sport_samples(monkeypatch, 9, parsed)
 
         assert samples[0].raw_sample == {
             "source": "fds_sport_record",
@@ -158,7 +146,7 @@ class TestSportSamplesKeepSwimData:
 
 def _download_sport_samples(
     monkeypatch: pytest.MonkeyPatch, proto_type: int, parsed: list[SportSample]
-) -> dict[int, float | None]:
+) -> list[ActivitySample]:
     activity = _make_activity(proto_type=proto_type)
     suffix = build_fds_suffix(
         sid=activity.sid,
@@ -171,7 +159,13 @@ def _download_sport_samples(
         "mi_fitness_sync.activity.fds.download_and_parse_sport_record",
         lambda *args, **kwargs: parsed,
     )
-    samples = _make_service().try_download_sport_samples(activity, {f"{suffix}_1700000000": {}})
+    return _make_service().try_download_sport_samples(activity, {f"{suffix}_1700000000": {}})
+
+
+def _download_distances(
+    monkeypatch: pytest.MonkeyPatch, proto_type: int, parsed: list[SportSample]
+) -> dict[int, float | None]:
+    samples = _download_sport_samples(monkeypatch, proto_type, parsed)
     return {sample.timestamp: sample.distance_meters for sample in samples}
 
 
@@ -189,7 +183,7 @@ class TestSportSampleDistance:
             SportSample(timestamp=1700000004, distance=80),
         ]
 
-        distances = _download_sport_samples(monkeypatch, proto_type, parsed)
+        distances = _download_distances(monkeypatch, proto_type, parsed)
 
         assert distances == {
             1700000001: 1.0,
@@ -207,7 +201,7 @@ class TestSportSampleDistance:
             SportSample(timestamp=1700000002, distance=20),
         ]
 
-        distances = _download_sport_samples(monkeypatch, 1, parsed)
+        distances = _download_distances(monkeypatch, 1, parsed)
 
         assert distances == {1700000001: 1.0, 1700000002: 3.0, 1700000003: 6.0}
 
@@ -220,7 +214,7 @@ class TestSportSampleDistance:
             SportSample(timestamp=1700000003, distance=20),
         ]
 
-        distances = _download_sport_samples(monkeypatch, 1, parsed)
+        distances = _download_distances(monkeypatch, 1, parsed)
 
         assert distances == {1700000001: 1.0, 1700000002: None, 1700000003: 3.0}
 
@@ -233,6 +227,6 @@ class TestSportSampleDistance:
             SportSample(timestamp=1700000120, distance=25),
         ]
 
-        distances = _download_sport_samples(monkeypatch, proto_type, parsed)
+        distances = _download_distances(monkeypatch, proto_type, parsed)
 
         assert distances == {1700000060: 25.0, 1700000120: 25.0}
